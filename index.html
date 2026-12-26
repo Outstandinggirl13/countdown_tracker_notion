@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>25 → 30 Life Countdown</title>
+  <!-- Tailwind CSS for responsive layout and monochrome styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter font for crisp Notion-like typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Base smooth transitions and clean Notion embed sizing */
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Custom CSS Variables for crisp high-contrast monochrome light/dark themes */
+    :root {
+      --bg-page: #ffffff;
+      --bg-card: #fafafa;
+      --bg-card-active: #ffffff;
+      --border-subtle: #e5e5e5;
+      --border-strong: #171717;
+      --text-primary: #111111;
+      --text-secondary: #666666;
+      --text-muted: #999999;
+      --cell-future-bg: #f5f5f5;
+      --cell-future-border: #e5e5e5;
+      --cell-passed-bg: #171717;
+      --cell-passed-x: #ffffff;
+      --cell-today-bg: #ffffff;
+      --cell-today-ring: #000000;
+      --cell-milestone-bg: #e5e5e5;
+      --cell-milestone-border: #171717;
+      --bar-bg: #e5e5e5;
+      --bar-fill: #171717;
+      --tooltip-bg: #171717;
+      --tooltip-text: #ffffff;
+    }
+
+    html.dark {
+      --bg-page: #191919; /* Matches Notion Dark Mode exact background */
+      --bg-card: #202020;
+      --bg-card-active: #252525;
+      --border-subtle: #333333;
+      --border-strong: #f5f5f5;
+      --text-primary: #f5f5f5;
+      --text-secondary: #a3a3a3;
+      --text-muted: #737373;
+      --cell-future-bg: #2a2a2a;
+      --cell-future-border: #3a3a3a;
+      --cell-passed-bg: #f5f5f5;
+      --cell-passed-x: #191919;
+      --cell-today-bg: #191919;
+      --cell-today-ring: #ffffff;
+      --cell-milestone-bg: #3a3a3a;
+      --cell-milestone-border: #f5f5f5;
+      --bar-bg: #333333;
+      --bar-fill: #f5f5f5;
+      --tooltip-bg: #f5f5f5;
+      --tooltip-text: #171717;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Day Cell Styling */
+    .day-cell {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 3px;
+      background-color: var(--cell-future-bg);
+      border: 1px solid var(--cell-future-border);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .day-cell:hover,
+    .day-cell:focus-visible {
+      transform: scale(1.45);
+      z-index: 20;
+      border-color: var(--border-strong);
+      outline: none;
+    }
+
+    /* Passed Day with crisp SVG/CSS Cross */
+    .day-cell.passed {
+      background-color: var(--cell-passed-bg);
+      border-color: var(--cell-passed-bg);
+    }
+
+    .day-cell.passed::before,
+    .day-cell.passed::after {
+      content: '';
+      position: absolute;
+      width: 68%;
+      height: 1.5px;
+      background-color: var(--cell-passed-x);
+      border-radius: 1px;
+    }
+    .day-cell.passed::before {
+      transform: rotate(45deg);
+    }
+    .day-cell.passed::after {
+      transform: rotate(-45deg);
+    }
+
+    /* Today Cell Highlight with subtle pulse */
+    @keyframes todayPulse {
+      0%, 100% { box-shadow: 0 0 0 0px var(--cell-today-ring); }
+      50% { box-shadow: 0 0 0 2.5px var(--cell-today-ring); }
+    }
+
+    .day-cell.today {
+      background-color: var(--cell-today-bg);
+      border: 2px solid var(--cell-today-ring);
+      z-index: 10;
+      animation: todayPulse 2.2s infinite ease-in-out;
+    }
+
+    .day-cell.today::after {
+      content: '';
+      width: 40%;
+      height: 40%;
+      border-radius: 9999px;
+      background-color: var(--cell-today-ring);
+    }
+
+    /* Birthday Milestone Cell (in Continuous View) */
+    .day-cell.milestone {
+      border: 1.5px solid var(--cell-milestone-border);
+      border-radius: 2px;
+    }
+
+    /* Responsive CSS Grid for Day Cells */
+    .days-grid-year {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(12px, 1fr));
+      gap: 3px;
+    }
+
+    @media (min-width: 640px) {
+      .days-grid-year {
+        grid-template-columns: repeat(auto-fill, minmax(14px, 1fr));
+        gap: 3.5px;
+      }
+    }
+
+    .days-grid-compact {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(9px, 1fr));
+      gap: 2px;
+    }
+
+    @media (min-width: 640px) {
+      .days-grid-compact {
+        grid-template-columns: repeat(auto-fill, minmax(11px, 1fr));
+        gap: 2.5px;
+      }
+    }
+
+    /* Floating Tooltip */
+    #tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      background-color: var(--tooltip-bg);
+      color: var(--tooltip-text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      line-height: 1.35;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      transform: translate(-50%, -100%) translateY(-6px);
+      transition: opacity 0.12s ease;
+      white-space: nowrap;
+    }
+
+    #tooltip.visible {
+      opacity: 1;
+    }
+
+    /* Subtle themed card surfaces */
+    .surface-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .surface-card.active-year {
+      background-color: var(--bg-card-active);
+      border: 2px solid var(--border-strong);
+    }
+
+    .surface-card.completed-year {
+      opacity: 0.78;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-4 md:p-5">
+  <!-- Main Responsive Container tailored for Notion Embeds -->
+  <main class="w-full max-w-4xl mx-auto space-y-3 sm:space-y-4">
+
+    <!-- Top Header & Controls -->
+    <header class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style="border-color: var(--border-subtle);">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight flex items-center gap-2">
+          <span>25</span>
+          <span class="opacity-40 font-normal">→</span>
+          <span>30</span>
+          <span class="text-xs font-medium px-2 py-0.5 rounded-full border" style="border-color: var(--border-subtle); color: var(--text-secondary);">
+            13.03.2026 – 13.03.2031
+          </span>
+        </h1>
+        <p id="current-age-label" class="text-xs mt-0.5" style="color: var(--text-secondary);">
+          Calculating age...
+        </p>
+      </div>
+
+      <!-- View Toggle & Theme Toggle -->
+      <div class="flex items-center gap-1.5">
+        <div class="flex items-center p-0.5 rounded-lg border" style="border-color: var(--border-subtle); background-color: var(--bg-card);">
+          <button
+            id="btn-view-years"
+            type="button"
+            class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all cursor-pointer"
+            aria-label="5-Year Grid View"
+          >
+            5-Year Grid
+          </button>
+          <button
+            id="btn-view-compact"
+            type="button"
+            class="px-2.5 py-1 text-[11px] font-semibold rounded-md transition-all cursor-pointer"
+            aria-label="Compact Continuous View"
+          >
+            Continuous
+          </button>
+        </div>
+
+        <button
+          id="btn-theme-toggle"
+          type="button"
+          class="p-1.5 rounded-lg border transition-colors cursor-pointer flex items-center justify-center"
+          style="border-color: var(--border-subtle); background-color: var(--bg-card); color: var(--text-primary);"
+          title="Toggle Light/Dark Mode"
+          aria-label="Toggle Light/Dark Mode"
+        >
+          <!-- Sun Icon (shown in dark mode) -->
+          <svg id="icon-sun" class="w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+          </svg>
+          <!-- Moon Icon (shown in light mode) -->
+          <svg id="icon-moon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Primary Stats Row -->
+    <section class="grid grid-cols-3 gap-2 sm:gap-3">
+      <div class="surface-card p-2.5 sm:p-3.5 flex flex-col justify-between">
+        <span class="text-[10px] sm:text-[11px] uppercase tracking-wider font-semibold" style="color: var(--text-secondary);">
+          Days Left
+        </span>
+        <div id="stat-remaining" class="text-xl sm:text-3xl font-extrabold font-mono tracking-tight mt-0.5">
+          —
+        </div>
+        <span class="text-[10px] mt-0.5 truncate" style="color: var(--text-muted);">
+          until 30th birthday
+        </span>
+      </div>
+
+      <div class="surface-card p-2.5 sm:p-3.5 flex flex-col justify-between">
+        <span class="text-[10px] sm:text-[11px] uppercase tracking-wider font-semibold" style="color: var(--text-secondary);">
+          Days Passed
+        </span>
+        <div id="stat-passed" class="text-xl sm:text-3xl font-extrabold font-mono tracking-tight mt-0.5">
+          —
+        </div>
+        <span id="stat-total-label" class="text-[10px] mt-0.5 truncate" style="color: var(--text-muted);">
+          of 1,826 days
+        </span>
+      </div>
+
+      <div class="surface-card p-2.5 sm:p-3.5 flex flex-col justify-between">
+        <span class="text-[10px] sm:text-[11px] uppercase tracking-wider font-semibold" style="color: var(--text-secondary);">
+          Progress
+        </span>
+        <div id="stat-percent" class="text-xl sm:text-3xl font-extrabold font-mono tracking-tight mt-0.5">
+          —%
+        </div>
+        <span class="text-[10px] mt-0.5 truncate" style="color: var(--text-muted);">
+          25 → 30 journey
+        </span>
+      </div>
+    </section>
+
+    <!-- Overall Progress Bar -->
+    <section class="space-y-1.5">
+      <div class="w-full h-2.5 rounded-full overflow-hidden" style="background-color: var(--bar-bg);">
+        <div id="overall-progress-bar" class="h-full rounded-full transition-all duration-700 ease-out" style="background-color: var(--bar-fill); width: 0%;"></div>
+      </div>
+      <div class="flex items-center justify-between text-[10px] sm:text-[11px]" style="color: var(--text-secondary);">
+        <span id="legend-summary" class="flex items-center gap-3 flex-wrap">
+          <span class="inline-flex items-center gap-1">
+            <span class="inline-flex w-3 h-3 rounded-[2px] relative" style="background-color: var(--cell-passed-bg);">
+              <span class="w-[70%] h-[1.5px] absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-45" style="background-color: var(--cell-passed-x);"></span>
+              <span class="w-[70%] h-[1.5px] absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-45" style="background-color: var(--cell-passed-x);"></span>
+            </span>
+            Passed
+          </span>
+          <span class="inline-flex items-center gap-1">
+            <span class="inline-flex w-3 h-3 rounded-[2px] items-center justify-center" style="background-color: var(--cell-today-bg); border: 2px solid var(--cell-today-ring);">
+              <span class="w-1 h-1 rounded-full" style="background-color: var(--cell-today-ring);"></span>
+            </span>
+            Today
+          </span>
+          <span class="inline-flex items-center gap-1">
+            <span class="inline-block w-3 h-3 rounded-[2px]" style="background-color: var(--cell-future-bg); border: 1px solid var(--cell-future-border);"></span>
+            Upcoming
+          </span>
+        </span>
+        <span id="today-date-label" class="font-mono font-medium"></span>
+      </div>
+    </section>
+
+    <!-- Dynamic Grid Container (5-Year Grid or Continuous View) -->
+    <section id="tracker-container" class="space-y-3"></section>
+
+    <!-- Minimal Footer with Milestone Finish Line -->
+    <footer class="pt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-[11px] border-t" style="border-color: var(--border-subtle); color: var(--text-muted);">
+      <span>Born 13.03.2001 · Auto-updates daily at midnight</span>
+      <span class="font-semibold" style="color: var(--text-primary);">🏁 Milestone: March 13, 2031 (Age 30)</span>
+    </footer>
+  </main>
+
+  <!-- Interactive Floating Tooltip -->
+  <div id="tooltip" role="tooltip"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. CONFIGURATION & DATE CONSTANTS (Local Midnight Normalized)
+      // ============================================================
+      const BIRTH_DATE = { year: 2001, month: 2, day: 13 }; // JS Month is 0-indexed (2 = March)
+      const START_YEAR = 2026; // 25th Birthday: Mar 13, 2026
+      const END_YEAR = 2031;   // 30th Birthday: Mar 13, 2031 (exclusive finish line)
+
+      const STORAGE_THEME_KEY = 'notion_25_30_theme';
+      const STORAGE_VIEW_KEY = 'notion_25_30_view';
+
+      const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const MS_PER_DAY = 86400000;
+
+      // Helper to create a normalized local date (00:00:00.000) to avoid DST drift
+      function makeLocalDate(y, m, d) {
+        return new Date(y, m, d, 0, 0, 0, 0);
+      }
+
+      // Compute difference in exact calendar days using UTC midnight to prevent DST off-by-one bugs
+      function diffDays(dateA, dateB) {
+        const utcA = Date.UTC(dateA.getFullYear(), dateA.getMonth(), dateA.getDate());
+        const utcB = Date.UTC(dateB.getFullYear(), dateB.getMonth(), dateB.getDate());
+        return Math.round((utcB - utcA) / MS_PER_DAY);
+      }
+
+      function formatDate(d) {
+        return `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+      }
+
+      function formatFullAge(birthDateObj, todayObj) {
+        let years = todayObj.getFullYear() - birthDateObj.getFullYear();
+        let months = todayObj.getMonth() - birthDateObj.getMonth();
+        let days = todayObj.getDate() - birthDateObj.getDate();
+
+        if (days < 0) {
+          months -= 1;
+          const prevMonthLastDay = new Date(todayObj.getFullYear(), todayObj.getMonth(), 0).getDate();
+          days += prevMonthLastDay;
+        }
+        if (months < 0) {
+          years -= 1;
+          months += 12;
+        }
+        return `${years} years, ${months} month${months === 1 ? '' : 's'}, ${days} day${days === 1 ? '' : 's'}`;
+      }
+
+      // ============================================================
+      // 2. THEME & VIEW STATE MANAGEMENT
+      // ============================================================
+      let currentView = localStorage.getItem(STORAGE_VIEW_KEY) || 'years'; // 'years' | 'compact'
+
+      function applyTheme(theme) {
+        const htmlEl = document.documentElement;
+        const iconSun = document.getElementById('icon-sun');
+        const iconMoon = document.getElementById('icon-moon');
+
+        if (theme === 'dark') {
+          htmlEl.classList.add('dark');
+          iconSun.classList.remove('hidden');
+          iconMoon.classList.add('hidden');
+        } else {
+          htmlEl.classList.remove('dark');
+          iconSun.classList.add('hidden');
+          iconMoon.classList.remove('hidden');
+        }
+        try {
+          localStorage.setItem(STORAGE_THEME_KEY, theme);
+        } catch (e) {
+          // Ignore storage errors inside restricted iframes
+        }
+      }
+
+      function initTheme() {
+        let saved = null;
+        try {
+          saved = localStorage.getItem(STORAGE_THEME_KEY);
+        } catch (e) {}
+        if (saved === 'dark' || saved === 'light') {
+          applyTheme(saved);
+        } else {
+          applyTheme('light'); // Default to Notion light mode
+        }
+      }
+
+      function updateViewButtons() {
+        const btnYears = document.getElementById('btn-view-years');
+        const btnCompact = document.getElementById('btn-view-compact');
+
+        if (currentView === 'years') {
+          btnYears.style.backgroundColor = 'var(--text-primary)';
+          btnYears.style.color = 'var(--bg-page)';
+          btnCompact.style.backgroundColor = 'transparent';
+          btnCompact.style.color = 'var(--text-secondary)';
+        } else {
+          btnCompact.style.backgroundColor = 'var(--text-primary)';
+          btnCompact.style.color = 'var(--bg-page)';
+          btnYears.style.backgroundColor = 'transparent';
+          btnYears.style.color = 'var(--text-secondary)';
+        }
+      }
+
+      // ============================================================
+      // 3. TOOLTIP INTERACTION (HOVER & TAP)
+      // ============================================================
+      const tooltipEl = document.getElementById('tooltip');
+
+      function showTooltip(target, info) {
+        const statusBadge =
+          info.status === 'passed'
+            ? '× Passed'
+            : info.status === 'today'
+            ? '● Today'
+            : '○ Upcoming';
+
+        const milestoneLine = info.milestoneText
+          ? `<div style="margin-top:2px; font-weight:700; border-top:1px solid rgba(128,128,128,0.35); padding-top:2px;">★ ${info.milestoneText}</div>`
+          : '';
+
+        tooltipEl.innerHTML = `
+          <div style="font-weight:700;">${info.dateStr}</div>
+          <div style="opacity:0.8;">Day ${info.dayIndex.toLocaleString()} of ${info.totalDays.toLocaleString()} · ${statusBadge}</div>
+          ${milestoneLine}
+        `;
+
+        const rect = target.getBoundingClientRect();
+        let left = rect.left + rect.width / 2;
+        let top = rect.top;
+
+        // Keep tooltip inside viewport edges
+        const padding = 8;
+        tooltipEl.classList.add('visible');
+        const tRect = tooltipEl.getBoundingClientRect();
+
+        if (left - tRect.width / 2 < padding) {
+          left = tRect.width / 2 + padding;
+        } else if (left + tRect.width / 2 > window.innerWidth - padding) {
+          left = window.innerWidth - tRect.width / 2 - padding;
+        }
+        if (top - tRect.height - 8 < padding) {
+          top = rect.bottom + tRect.height + 10;
+        }
+
+        tooltipEl.style.left = `${left}px`;
+        tooltipEl.style.top = `${top}px`;
+      }
+
+      function hideTooltip() {
+        tooltipEl.classList.remove('visible');
+      }
+
+      // Hide tooltip on scroll or outside tap
+      window.addEventListener('scroll', hideTooltip, { passive: true });
+      document.addEventListener('click', (e) => {
+        if (!e.target.classList.contains('day-cell')) {
+          hideTooltip();
+        }
+      });
+
+      // ============================================================
+      // 4. CORE BUILD & RENDER LOGIC
+      // ============================================================
+      function buildTracker() {
+        const now = new Date();
+        const today = makeLocalDate(now.getFullYear(), now.getMonth(), now.getDate());
+        const birthDate = makeLocalDate(BIRTH_DATE.year, BIRTH_DATE.month, BIRTH_DATE.day);
+        const startDate = makeLocalDate(START_YEAR, BIRTH_DATE.month, BIRTH_DATE.day);
+        const endDate = makeLocalDate(END_YEAR, BIRTH_DATE.month, BIRTH_DATE.day);
+
+        const totalDays = diffDays(startDate, endDate); // 1,826 days (includes leap day 2028)
+        let daysPassed = diffDays(startDate, today);
+
+        // Clamp values cleanly if opened before 25th or after 30th birthday
+        if (daysPassed < 0) daysPassed = 0;
+        if (daysPassed > totalDays) daysPassed = totalDays;
+        const daysRemaining = totalDays - daysPassed;
+        const progressPercent = ((daysPassed / totalDays) * 100);
+
+        // Update Header Stats
+        document.getElementById('stat-remaining').textContent = daysRemaining.toLocaleString();
+        document.getElementById('stat-passed').textContent = daysPassed.toLocaleString();
+        document.getElementById('stat-total-label').textContent = `of ${totalDays.toLocaleString()} days`;
+        document.getElementById('stat-percent').textContent = `${progressPercent.toFixed(1)}%`;
+        document.getElementById('overall-progress-bar').style.width = `${Math.min(100, Math.max(0, progressPercent))}%`;
+        document.getElementById('current-age-label').textContent = `Current age: ${formatFullAge(birthDate, today)}`;
+        document.getElementById('today-date-label').textContent = `Today: ${formatDate(today)}`;
+
+        const container = document.getElementById('tracker-container');
+        container.innerHTML = '';
+
+        // Helper to create an individual day square
+        function createDayCell(dateObj, globalDayIndex, isBirthdayMilestone, birthdayAge) {
+          const cell = document.createElement('div');
+          const dDiff = diffDays(dateObj, today); // > 0 means passed, 0 means today, < 0 means future
+          let status = 'future';
+          cell.className = 'day-cell';
+
+          if (dDiff > 0) {
+            status = 'passed';
+            cell.classList.add('passed');
+          } else if (dDiff === 0) {
+            status = 'today';
+            cell.classList.add('today');
+          }
+
+          if (isBirthdayMilestone) {
+            cell.classList.add('milestone');
+          }
+
+          const info = {
+            dateStr: formatDate(dateObj),
+            dayIndex: globalDayIndex,
+            totalDays,
+            status,
+            milestoneText: isBirthdayMilestone ? `${birthdayAge}th Birthday!` : null
+          };
+
+          cell.setAttribute('tabindex', '0');
+          cell.setAttribute('aria-label', `${info.dateStr}, Day ${globalDayIndex}, ${status}`);
+
+          cell.addEventListener('mouseenter', () => showTooltip(cell, info));
+          cell.addEventListener('mouseleave', hideTooltip);
+          cell.addEventListener('focus', () => showTooltip(cell, info));
+          cell.addEventListener('blur', hideTooltip);
+          cell.addEventListener('click', (e) => {
+            e.stopPropagation();
+            showTooltip(cell, info);
+          });
+
+          return cell;
+        }
+
+        // ---- VIEW 1: 5-YEAR GROUPED GRID ----
+        if (currentView === 'years') {
+          let globalDayCounter = 1;
+
+          for (let i = 0; i < 5; i++) {
+            const ageStart = 25 + i;
+            const ageEnd = ageStart + 1;
+            const yStart = makeLocalDate(START_YEAR + i, BIRTH_DATE.month, BIRTH_DATE.day);
+            const yEnd = makeLocalDate(START_YEAR + i + 1, BIRTH_DATE.month, BIRTH_DATE.day);
+            const daysInThisYear = diffDays(yStart, yEnd);
+
+            let passedInYear = diffDays(yStart, today);
+            if (passedInYear < 0) passedInYear = 0;
+            if (passedInYear > daysInThisYear) passedInYear = daysInThisYear;
+
+            const isCompleted = today >= yEnd;
+            const isCurrent = today >= yStart && today < yEnd;
+            const yearPct = ((passedInYear / daysInThisYear) * 100).toFixed(0);
+
+            const card = document.createElement('div');
+            card.className = 'surface-card p-3 sm:p-4';
+            if (isCurrent) card.classList.add('active-year');
+            if (isCompleted) card.classList.add('completed-year');
+
+            // Year Header with Milestone Badge
+            const badgeHtml = isCompleted
+              ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full" style="background-color: var(--text-primary); color: var(--bg-page);">✓ Year Completed</span>`
+              : isCurrent
+              ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border" style="border-color: var(--border-strong); color: var(--text-primary);">● Current Year</span>`
+              : `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full border" style="border-color: var(--border-subtle); color: var(--text-muted);">Upcoming</span>`;
+
+            const header = document.createElement('div');
+            header.className = 'flex flex-wrap items-center justify-between gap-2 mb-2.5';
+            header.innerHTML = `
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-xs sm:text-sm font-bold tracking-tight">Age ${ageStart} → ${ageEnd}</h2>
+                <span class="text-[10px] sm:text-[11px] font-mono" style="color: var(--text-secondary);">
+                  Mar ${START_YEAR + i} – Mar ${START_YEAR + i + 1}
+                </span>
+                ${badgeHtml}
+              </div>
+              <div class="flex items-center gap-2 text-[10px] sm:text-[11px] font-mono font-semibold" style="color: var(--text-secondary);">
+                <span>${passedInYear} / ${daysInThisYear} days</span>
+                <span style="color: var(--text-primary);">${yearPct}%</span>
+              </div>
+            `;
+
+            // Mini Year Progress Bar
+            const miniBar = document.createElement('div');
+            miniBar.className = 'w-full h-1 rounded-full overflow-hidden mb-3';
+            miniBar.style.backgroundColor = 'var(--bar-bg)';
+            miniBar.innerHTML = `<div class="h-full rounded-full transition-all duration-500" style="width:${yearPct}%; background-color: var(--bar-fill);"></div>`;
+
+            // Day Cells Grid
+            const grid = document.createElement('div');
+            grid.className = 'days-grid-year';
+
+            for (let d = 0; d < daysInThisYear; d++) {
+              const currentDayDate = makeLocalDate(yStart.getFullYear(), yStart.getMonth(), yStart.getDate() + d);
+              const isBirthday = (d === 0);
+              grid.appendChild(createDayCell(currentDayDate, globalDayCounter, isBirthday, ageStart));
+              globalDayCounter++;
+            }
+
+            // Year End Milestone Marker Line
+            const milestoneMarker = document.createElement('div');
+            milestoneMarker.className = 'mt-2.5 pt-2 border-t flex items-center justify-between text-[10px]';
+            milestoneMarker.style.borderColor = 'var(--border-subtle)';
+            milestoneMarker.style.color = isCompleted ? 'var(--text-primary)' : 'var(--text-muted)';
+            milestoneMarker.innerHTML = `
+              <span>${isCompleted ? '★ Milestone reached' : '○ Next milestone'}: Age ${ageEnd} (${formatDate(yEnd)})</span>
+              <span class="font-mono">${daysInThisYear === 366 ? 'Leap Year · 366d' : '365d'}</span>
+            `;
+
+            card.appendChild(header);
+            card.appendChild(miniBar);
+            card.appendChild(grid);
+            card.appendChild(milestoneMarker);
+            container.appendChild(card);
+          }
+
+        // ---- VIEW 2: COMPACT CONTINUOUS GRID ----
+        } else {
+          const card = document.createElement('div');
+          card.className = 'surface-card p-3 sm:p-4';
+
+          const header = document.createElement('div');
+          header.className = 'flex items-center justify-between mb-2.5';
+          header.innerHTML = `
+            <span class="text-xs font-bold">All ${totalDays.toLocaleString()} Days Continuous</span>
+            <span class="text-[10px]" style="color: var(--text-secondary);">Outlined squares = Birthdays (25–29)</span>
+          `;
+
+          const grid = document.createElement('div');
+          grid.className = 'days-grid-compact';
+
+          for (let d = 0; d < totalDays; d++) {
+            const currentDayDate = makeLocalDate(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + d);
+            const isBirthday = (currentDayDate.getMonth() === BIRTH_DATE.month && currentDayDate.getDate() === BIRTH_DATE.day);
+            const birthdayAge = currentDayDate.getFullYear() - BIRTH_DATE.year;
+            grid.appendChild(createDayCell(currentDayDate, d + 1, isBirthday, birthdayAge));
+          }
+
+          card.appendChild(header);
+          card.appendChild(grid);
+          container.appendChild(card);
+        }
+      }
+
+      // ============================================================
+      // 5. MIDNIGHT AUTO-REFRESH SCHEDULER
+      // ============================================================
+      function scheduleMidnightRefresh() {
+        const now = new Date();
+        const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5); // 5 sec past midnight
+        const msUntilMidnight = nextMidnight.getTime() - now.getTime();
+
+        setTimeout(() => {
+          buildTracker();
+          scheduleMidnightRefresh();
+        }, msUntilMidnight);
+      }
+
+      // ============================================================
+      // 6. EVENT LISTENERS & INIT
+      // ============================================================
+      document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.contains('dark');
+        applyTheme(isDark ? 'light' : 'dark');
+      });
+
+      document.getElementById('btn-view-years').addEventListener('click', () => {
+        if (currentView !== 'years') {
+          currentView = 'years';
+          try { localStorage.setItem(STORAGE_VIEW_KEY, currentView); } catch (e) {}
+          updateViewButtons();
+          buildTracker();
+        }
+      });
+
+      document.getElementById('btn-view-compact').addEventListener('click', () => {
+        if (currentView !== 'compact') {
+          currentView = 'compact';
+          try { localStorage.setItem(STORAGE_VIEW_KEY, currentView); } catch (e) {}
+          updateViewButtons();
+          buildTracker();
+        }
+      });
+
+      initTheme();
+      updateViewButtons();
+      buildTracker();
+      scheduleMidnightRefresh();
+    })();
+  </script>
+</body>
+</html>
